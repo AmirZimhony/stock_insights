@@ -45,11 +45,11 @@ RUN echo "Build Info:" > /app/build_info.txt && \
     echo "Timestamp: ${BUILD_TIMESTAMP}" >> /app/build_info.txt && \
     echo "Build ID: ${BUILD_ID}" >> /app/build_info.txt && \
     echo "Git Hash: ${GIT_HASH}" >> /app/build_info.txt && \
-    echo "Built on: $(date)" >> /app/build_info.txt
+    echo "Built on: $(date)" >> /app/build_info.txt && \
+    useradd --create-home --uid 1000 appuser && \
+    chown -R appuser /app
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import pymongo, google.cloud.storage, google.cloud.bigquery; print('Health check passed')" || exit 1
+USER appuser
 
 # Default command - can be overridden with docker run arguments
 CMD ["sh", "-c", "python main.py"]

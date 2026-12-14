@@ -53,7 +53,7 @@ def run_pipeline(
             db_name=db_name,
             source_collection=source_collection,
             target_date=date,
-            lookback_days=thresholds.get("lookback_days", 10),
+            lookback_days=thresholds.get("lookback_days", 17),
         )
 
         if df.empty:

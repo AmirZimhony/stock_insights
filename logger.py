@@ -6,7 +6,6 @@ Optimized for containers/Airflow (stderr) with optional file logging.
 import logging
 import os
 import sys
-import warnings
 from datetime import datetime
 
 
@@ -22,13 +21,6 @@ def setup_logging(date=None, env=None):
         date: Date string (DD-MM-YYYY) to include in log filename
         env: Environment name (dev/prod) to include in log filename
     """
-    # Filter out the annoying scipy RuntimeWarning about precision loss in zscore
-    warnings.filterwarnings(
-        "ignore",
-        category=RuntimeWarning,
-        message=".*Precision loss occurred in moment calculation.*",
-    )
-
     log_level = getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper())
 
     # Get root logger and clear any existing handlers

@@ -3,11 +3,34 @@
 from datetime import datetime, timezone
 
 import pandas as pd
+import pytest
 
-from src.comparison import _calculate_deltas
+from src.comparison import _calculate_deltas, _parse_raw_change
 
 TARGET_DATE = datetime(2025, 11, 10, tzinfo=timezone.utc)
 PREV_DATE = datetime(2025, 11, 9, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (5.31, 5.31),
+        (-1, -1.0),
+        ("-0.22%", -0.22),
+        ("-", None),
+        (None, None),
+        ("", None),
+        ("n/a", None),
+        (float("nan"), None),
+        (True, None),
+    ],
+)
+def test_parse_raw_change(value, expected):
+    result = _parse_raw_change(value)
+    if expected is None:
+        assert result is None
+    else:
+        assert result == pytest.approx(expected)
 
 
 def test_calculate_deltas_with_matching_previous_record():

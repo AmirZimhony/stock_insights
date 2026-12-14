@@ -4,13 +4,11 @@ MongoDB writer - Upsert daily summaries with validation
 
 import logging
 import time
-from datetime import datetime
 from typing import Dict, List
 import pandas as pd
 from pymongo import ASCENDING, DESCENDING, ReplaceOne
 from pymongo.errors import BulkWriteError
-from config import PIPELINE_VERSION, PIPELINE_NAME
-from src.models import DailySummary, ComparisonData, AnalysisMeta
+from src.models import document_from_row
 from src.utils import get_mongo_client
 
 
@@ -148,93 +146,13 @@ def _prepare_documents(df: pd.DataFrame) -> List[Dict]:
     Returns:
         List of validated documents
     """
-    # TODO: Remove timing logs before pushing - for performance debugging only
-    start_time = time.time()
     documents = []
-    total_rows = len(df)
-    progress_interval = max(1000, total_rows // 10)  # Log every 1000 or 10% of total
-
-    for idx, (_, row) in enumerate(df.iterrows(), 1):
-        if idx % progress_interval == 0 or idx == total_rows:
-            elapsed = time.time() - start_time
-            rate = idx / elapsed if elapsed > 0 else 0
-            logging.info(
-                f"Preparing documents: {idx}/{total_rows} ({idx * 100 // total_rows}%) - {elapsed:.2f}s - {rate:.0f} docs/s"
-            )
+    for row in df.to_dict("records"):
         try:
-            # Create comparison data
-            # prev_date is already a datetime object from comparison module
-            prev_date_value = row.get("comparison_prev_date")
-
-            comparison = ComparisonData(
-                prev_date=prev_date_value,
-                delta_pct_change=row.get("comparison_delta_pct_change"),
-                delta_vol_ratio=row.get("comparison_delta_vol_ratio"),
-                delta_consistency=row.get("comparison_delta_consistency"),
-                prev_exists=row.get("comparison_prev_exists", False),
-            )
-
-            # Create analysis metadata
-            analysis_meta = AnalysisMeta(
-                pipeline_version=PIPELINE_VERSION,
-                generated_by=PIPELINE_NAME,
-                computed_at=datetime.utcnow(),
-            )
-
-            # Create daily summary
-            summary = DailySummary(
-                ticker=row["ticker"],
-                name=row.get("name"),
-                exchange=row["exchange"],
-                date=row["date"],
-                last_price=row.get("last_price"),
-                prev_close=row.get("prev_close"),
-                pct_change=row["pct_change"],
-                volume=row["volume"],
-                vol_ratio=row.get("vol_ratio"),
-                vol_z=row.get("vol_z"),
-                vol_spike_flag=row.get("vol_spike_flag", False),
-                new_in_market=row.get("new_in_market", False),
-                sector=row.get("sector"),
-                industry=row.get("industry"),
-                country=row.get("country"),
-                exchange_sector=row.get("exchange_sector"),
-                exchange_industry=row.get("exchange_industry"),
-                exchange_country=row.get("exchange_country"),
-                exchange_return=row.get("exchange_return"),
-                sector_return=row.get("sector_return"),
-                industry_return=row.get("industry_return"),
-                country_return=row.get("country_return"),
-                robust_abs=row.get("robust_abs"),
-                robust_rel_z=row.get("robust_rel_z"),
-                is_robust_on_bad_day=row.get("is_robust_on_bad_day", False),
-                standout_z=row.get("standout_z"),
-                standout_flag=row.get("standout_flag", False),
-                consistency_score=row.get("consistency_score"),
-                num_of_rising_days=int(row["num_of_rising_days"]),
-                accumulated_change=row["accumulated_change"],
-                trend_label=row.get("trend_label"),
-                market_cap=row.get("market_cap"),
-                pe_ratio=row.get("pe_ratio"),
-                comparison=comparison,
-                confidence=row.get("confidence", 1.0),
-                bootstrap_source=row.get("bootstrap_source"),
-                analysis_meta=analysis_meta,
-            )
-
-            # Convert to dictionary
-            doc = summary.to_mongo_dict()
-            documents.append(doc)
-
+            documents.append(document_from_row(row))
         except Exception as e:
             logging.error(f"Error preparing document for {row.get('ticker')}: {e}")
             continue
-
-    total_time = time.time() - start_time
-    logging.info(
-        f"Document preparation complete: {len(documents)} documents in {total_time:.2f}s ({total_time / 60:.2f} minutes) - {len(documents) / total_time:.0f} docs/s"
-    )
-
     return documents
 
 
@@ -252,8 +170,6 @@ def _upsert_documents(collection, documents: List[Dict]) -> Dict:
 
     A rerun or a retry overwrites that key instead of inserting another copy.
     """
-    # TODO: Remove timing logs before pushing - for performance debugging only
-    start_time = time.time()
     total_docs = len(documents)
     batch_size = 1500  # Use 1.5k batch size (safe between 1k-2k)
     upserted_count = 0
@@ -320,15 +236,6 @@ def _upsert_documents(collection, documents: List[Dict]) -> Dict:
                 exc,
                 exc_info=True,
             )
-
-    total_time = time.time() - start_time
-    avg_time_per_doc = total_time / total_docs if total_docs > 0 else 0
-    logging.info(
-        f"Document upsert complete: {upserted_count} upserted, {error_count} errors in {total_time:.2f}s ({total_time / 60:.2f} minutes)"
-    )
-    logging.info(
-        f"Average time per document: {avg_time_per_doc * 1000:.1f}ms - Rate: {total_docs / total_time:.0f} docs/s"
-    )
 
     return {
         "upserted": upserted_count,

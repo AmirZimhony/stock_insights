@@ -86,7 +86,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: amiroz/projects:stock_insights_pr_${{ github.event.number }}
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/projects:stock_insights_pr_${{ github.event.number }}
           build-args: |
             BUILD_TIMESTAMP=${{ github.run_number }}
             BUILD_ID=${{ github.run_id }}
@@ -94,7 +94,7 @@ jobs:
 
       - name: Log pushed image
         run: |
-          echo "Pushed image: amiroz/projects:stock_insights_pr_${{ github.event.number }}"
+          echo "Pushed image: ${{ secrets.DOCKERHUB_USERNAME }}/projects:stock_insights_pr_${{ github.event.number }}"
           echo "Digest: ${{ steps.build.outputs.digest }}"
 
   # Retag the PR image as latest after merge (no rebuild).
@@ -131,8 +131,8 @@ jobs:
 
       - name: Retag PR image as latest
         run: |
-          SRC="amiroz/projects:stock_insights_pr_${{ steps.pr.outputs.number }}"
-          DEST="amiroz/projects:stock_insights_latest"
+          SRC="${{ secrets.DOCKERHUB_USERNAME }}/projects:stock_insights_pr_${{ steps.pr.outputs.number }}"
+          DEST="${{ secrets.DOCKERHUB_USERNAME }}/projects:stock_insights_latest"
           echo "Promoting ${SRC} -> ${DEST}"
           docker buildx imagetools create --tag "${DEST}" "${SRC}"
           echo "Latest image: ${DEST}"

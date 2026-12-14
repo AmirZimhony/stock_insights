@@ -14,8 +14,7 @@ from typing import Dict, List
 
 import pandas as pd
 
-from config import PIPELINE_VERSION, PIPELINE_NAME
-from src.models import DailySummary, ComparisonData, AnalysisMeta
+from src.models import document_from_row
 
 
 def write_to_gcp(
@@ -118,60 +117,9 @@ def _prepare_records(df: pd.DataFrame) -> List[Dict]:
     so GCS/BigQuery and MongoDB stay schema-aligned.
     """
     records: List[Dict] = []
-    for _, row in df.iterrows():
+    for row in df.to_dict("records"):
         try:
-            comparison = ComparisonData(
-                prev_date=row.get("comparison_prev_date"),
-                delta_pct_change=row.get("comparison_delta_pct_change"),
-                delta_vol_ratio=row.get("comparison_delta_vol_ratio"),
-                delta_consistency=row.get("comparison_delta_consistency"),
-                prev_exists=row.get("comparison_prev_exists", False),
-            )
-            analysis_meta = AnalysisMeta(
-                pipeline_version=PIPELINE_VERSION,
-                generated_by=PIPELINE_NAME,
-                computed_at=datetime.utcnow(),
-            )
-            summary = DailySummary(
-                ticker=row["ticker"],
-                name=row.get("name"),
-                exchange=row["exchange"],
-                date=row["date"],
-                last_price=row.get("last_price"),
-                prev_close=row.get("prev_close"),
-                pct_change=row["pct_change"],
-                volume=row["volume"],
-                vol_ratio=row.get("vol_ratio"),
-                vol_z=row.get("vol_z"),
-                vol_spike_flag=row.get("vol_spike_flag", False),
-                new_in_market=row.get("new_in_market", False),
-                sector=row.get("sector"),
-                industry=row.get("industry"),
-                country=row.get("country"),
-                exchange_sector=row.get("exchange_sector"),
-                exchange_industry=row.get("exchange_industry"),
-                exchange_country=row.get("exchange_country"),
-                exchange_return=row.get("exchange_return"),
-                sector_return=row.get("sector_return"),
-                industry_return=row.get("industry_return"),
-                country_return=row.get("country_return"),
-                robust_abs=row.get("robust_abs"),
-                robust_rel_z=row.get("robust_rel_z"),
-                is_robust_on_bad_day=row.get("is_robust_on_bad_day", False),
-                standout_z=row.get("standout_z"),
-                standout_flag=row.get("standout_flag", False),
-                consistency_score=row.get("consistency_score"),
-                num_of_rising_days=int(row["num_of_rising_days"]),
-                accumulated_change=row["accumulated_change"],
-                trend_label=row.get("trend_label"),
-                market_cap=row.get("market_cap"),
-                pe_ratio=row.get("pe_ratio"),
-                comparison=comparison,
-                confidence=row.get("confidence", 1.0),
-                bootstrap_source=row.get("bootstrap_source"),
-                analysis_meta=analysis_meta,
-            )
-            doc = summary.to_mongo_dict()
+            doc = document_from_row(row)
             # Composite grouping keys used only internally for metrics
             # calculation; redundant in BigQuery since exchange/sector/
             # industry/country are already separate columns.

@@ -40,6 +40,14 @@ def _leave_one_out_z(values: np.ndarray) -> np.ndarray:
     return z
 
 
+def _zscore_or_zero(values: pd.Series):
+    """Population z-score. A flat series is 0 so scipy does not warn on precision."""
+    observed = values.dropna()
+    if len(observed) <= 1 or observed.std(ddof=0) == 0:
+        return 0.0
+    return stats.zscore(values, nan_policy="omit")
+
+
 def _stamp_latest(df: pd.DataFrame, latest_df: pd.DataFrame, column: str, fill):
     """Write a latest-day column back by the original row index."""
     row_ids = latest_df["_row"].to_numpy()
@@ -78,8 +86,8 @@ def calculate_metrics(df: pd.DataFrame, thresholds: Dict) -> pd.DataFrame:
     volume_spike_threshold = thresholds.get("volume_spike_threshold", 2.0)
     standout_z_threshold = thresholds.get("standout_z_threshold", 1.5)
     min_data_points = thresholds.get("min_data_points", 5)
-    trend_up_days = thresholds.get("trend_up_days", 6)
-    trend_down_days = thresholds.get("trend_down_days", 4)
+    trend_up_days = thresholds.get("trend_up_days", 3)
+    trend_down_days = thresholds.get("trend_down_days", -2)
 
     # Calculate volume metrics
     df = _calculate_volume_metrics(df, volume_spike_threshold)
@@ -197,10 +205,7 @@ def _calculate_robustness_metrics(df: pd.DataFrame) -> pd.DataFrame:
     def calc_robust_z(group):
         # Re-attach grouping column (pandas >=3.0 excludes it from the group)
         group = group.assign(exchange_sector=group.name)
-        if len(group) > 1:
-            group["robust_rel_z"] = stats.zscore(group["robust_abs"], nan_policy="omit")
-        else:
-            group["robust_rel_z"] = 0.0
+        group["robust_rel_z"] = _zscore_or_zero(group["robust_abs"])
         return group
 
     latest_df = latest_df.groupby("exchange_sector", group_keys=False).apply(
@@ -253,12 +258,7 @@ def _calculate_standout_metrics(
         group = group.assign(exchange_sector=group.name)
         # Use sector if enough data points, otherwise use exchange
         if len(group) >= min_points:
-            if len(group) > 1:
-                group["standout_z"] = stats.zscore(
-                    group["pct_change"], nan_policy="omit"
-                )
-            else:
-                group["standout_z"] = 0.0
+            group["standout_z"] = _zscore_or_zero(group["pct_change"])
             group["bootstrap_source"] = None
         else:
             # Fallback to exchange-wide comparison

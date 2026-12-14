@@ -189,8 +189,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push/PR to `main`:
 - **lint** — `ruff check` / `ruff format --check`
 - **test** — offline `pytest` suite (`METRICS_ENABLED=false`; MongoDB/GCP mocked)
 - **secret-scan** — `gitleaks`
-- **docker-build** — on PRs only: pushes `amiroz/projects:stock_insights_pr_<PR#>` for testing
-- **promote-latest** — on merge to `main`: retags that PR image to `amiroz/projects:stock_insights_latest` (no rebuild)
+- **docker-build** — on PRs only: pushes `$DOCKERHUB_USERNAME/projects:stock_insights_pr_<PR#>` for testing
+- **promote-latest** — on merge to `main`: retags that PR image to `$DOCKERHUB_USERNAME/projects:stock_insights_latest` (no rebuild)
 
 Requires these repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. The image build installs `stocker_metrics` from its public GitHub repo.
 
@@ -198,7 +198,7 @@ Requires these repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. The image 
 
 ```bash
 ./docker-build.sh  # Builds and pushes to Docker Hub
-docker run --env-file .env amiroz/projects:stock_insights_latest --date 10-11-2025 --env prod
+docker run --env-file .env "$DOCKERHUB_USERNAME/projects:stock_insights_latest" --date 10-11-2025 --env prod
 ```
 
 Local testing with MongoDB:
