@@ -18,7 +18,7 @@ def load_stock_data(
         db_name: Database name
         source_collection: Source collection name (e.g., stocks_merged)
         target_date: Target date as datetime object
-        lookback_days: Number of days to look back (default 10)
+        lookback_days: Number of days to look back (default 17)
 
     Returns:
         DataFrame with derived fields added

@@ -38,8 +38,8 @@ def load_config(env="dev"):
                 "volume_spike_threshold": 2.0,
                 "standout_z_threshold": 1.5,
                 "min_data_points": 5,
-                "trend_up_days": 6,
-                "trend_down_days": 4,
+                "trend_up_days": 3,
+                "trend_down_days": -2,
             },
         }
 

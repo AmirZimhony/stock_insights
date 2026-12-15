@@ -106,6 +106,29 @@ def _query_summaries(db_name: str, collection_name: str, prev_date: str) -> Dict
         return {}
 
 
+def _parse_raw_change(value):
+    """Percent points from a raw change. Missing and unparseable values stay None."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        return None
+    if isinstance(value, str):
+        cleaned = value.strip().rstrip("%")
+        if cleaned in ("", "-"):
+            return None
+        try:
+            return float(cleaned)
+        except ValueError:
+            return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _query_raw_data(db_name: str, collection_name: str, prev_date: str) -> Dict:
     """
     Query previous day data from raw stocks_merged collection
@@ -142,23 +165,7 @@ def _query_raw_data(db_name: str, collection_name: str, prev_date: str) -> Dict:
             ticker = record.get("ticker")
             exchange = record.get("exchange")
 
-            # Calculate pct_change from raw data (change is percentage string)
-            # Handle cases where change is "-" or other invalid values
-            change_str = record.get("change", "0%")
-
-            # Strip % and handle cases where value is just "-"
-            if isinstance(change_str, str):
-                change_str_clean = change_str.rstrip("%")
-                # Replace only when the entire value is "-" (not negative numbers)
-                if change_str_clean == "-":
-                    pct_change = None
-                else:
-                    try:
-                        pct_change = float(change_str_clean)
-                    except ValueError:
-                        pct_change = None
-            else:
-                pct_change = 0.0
+            pct_change = _parse_raw_change(record.get("change"))
 
             key = (ticker, exchange)
             lookup[key] = {
